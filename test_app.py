@@ -5,4 +5,6 @@ def test_greet():
 
 if __name__ == "__main__":
     test_greet()
+    print("Hello! Welcome to Jenkins CI/CD!")
+
     print("All tests passed!")
