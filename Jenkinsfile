@@ -13,7 +13,7 @@ pipeline {
 
         stage('Environment') {
             steps {
-                echo 'Checking Python environment'
+                echo 'Checking Python and Docker versions'
                 sh 'python3 --version'
                 sh 'docker --version'
             }
@@ -52,6 +52,40 @@ pipeline {
             steps {
                 echo 'Running application inside Docker'
                 sh 'docker run --rm jenkins-python-app:latest'
+            }
+        }
+
+        stage('Docker Hub Push') {
+            steps {
+                echo 'Pushing Docker image to Docker Hub'
+
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-creds',
+                        usernameVariable: 'DOCKERHUB_USER',
+                        passwordVariable: 'DOCKERHUB_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set -eu
+                        set +x
+
+                        trap 'docker logout || true' EXIT
+
+                        printf '%s' "$DOCKERHUB_TOKEN" | \
+                            docker login -u "$DOCKERHUB_USER" --password-stdin
+
+                        docker tag jenkins-python-app:latest \
+                            "$DOCKERHUB_USER/jenkins-python-app:${BUILD_NUMBER}"
+
+                        docker tag jenkins-python-app:latest \
+                            "$DOCKERHUB_USER/jenkins-python-app:latest"
+
+                        docker push "$DOCKERHUB_USER/jenkins-python-app:${BUILD_NUMBER}"
+
+                        docker push "$DOCKERHUB_USER/jenkins-python-app:latest"
+                    '''
+                }
             }
         }
     }
