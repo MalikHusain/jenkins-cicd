@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -14,6 +15,7 @@ pipeline {
             steps {
                 echo 'Checking Python environment'
                 sh 'python3 --version'
+                sh 'docker --version'
             }
         }
 
@@ -38,11 +40,26 @@ pipeline {
                 sh './venv/bin/pytest -v --junitxml=test-results.xml'
             }
         }
+
+        stage('Docker Build') {
+            steps {
+                echo 'Building Docker image'
+                sh 'docker build -t jenkins-python-app:latest .'
+            }
+        }
+
+        stage('Docker Run') {
+            steps {
+                echo 'Running application inside Docker'
+                sh 'docker run --rm jenkins-python-app:latest'
+            }
+        }
     }
 
     post {
         always {
-            junit allowEmptyResults: true, testResults: 'test-results.xml'
+            junit allowEmptyResults: true,
+                  testResults: 'test-results.xml'
             echo 'Jenkins pipeline execution finished.'
         }
 
