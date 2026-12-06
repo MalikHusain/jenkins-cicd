@@ -1,11 +1,39 @@
 
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+
 def greet():
-    return "Hello from Jenkins CI/CD! Automatic deployment pipeline is working."
+    return "Hello from Jenkins CI/CD!"
+
 
 def devops_message():
-    return "Code pushed to GitHub. Jenkins is testing and building the Docker image!"
+    return "Automatic deployment is working successfully!"
+
+
+class RequestHandler(BaseHTTPRequestHandler):
+
+    def do_GET(self):
+        if self.path == "/health":
+            message = "Application is healthy!"
+            self.send_response(200)
+
+        elif self.path == "/":
+            message = greet() + "\n" + devops_message()
+            self.send_response(200)
+
+        else:
+            message = "Page not found"
+            self.send_response(404)
+
+        self.send_header("Content-Type", "text/plain")
+        self.end_headers()
+        self.wfile.write(message.encode())
+
 
 if __name__ == "__main__":
-    print(greet())
-    print(devops_message())
+    server = HTTPServer(("0.0.0.0", 5001), RequestHandler)
+
+    print("Application running on port 5001")
+
+    server.serve_forever()
 

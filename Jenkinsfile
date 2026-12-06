@@ -21,8 +21,8 @@ pipeline {
 
         stage('Build') {
             steps {
-                echo 'Building Python application'
-                sh 'python3 app.py'
+                echo 'Checking Python application syntax'
+                sh 'python3 -m py_compile app.py'
             }
         }
 
@@ -36,7 +36,7 @@ pipeline {
 
         stage('Test') {
             steps {
-                echo 'Running automated pytest tests'
+                echo 'Running automated tests'
                 sh './venv/bin/pytest -v --junitxml=test-results.xml'
             }
         }
@@ -50,8 +50,8 @@ pipeline {
 
         stage('Docker Run') {
             steps {
-                echo 'Running application inside Docker'
-                sh 'docker run --rm jenkins-python-app:latest'
+                echo 'Validating Docker image'
+                sh 'docker image inspect jenkins-python-app:latest'
             }
         }
 
@@ -88,6 +88,40 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy') {
+            steps {
+                echo 'Deploying application'
+
+                sh '''
+                    set -eu
+
+                    IMAGE="malikhusain/jenkins-python-app:${BUILD_NUMBER}"
+
+                    docker pull "$IMAGE"
+
+                    docker rm -f jenkins-python-app || true
+
+                    docker run -d \
+                        --name jenkins-python-app \
+                        --restart unless-stopped \
+                        -p 5001:5001 \
+                        "$IMAGE"
+
+                    for i in $(seq 1 15); do
+                        if curl -fsS http://localhost:5001/health; then
+                            echo "Deployment successful!"
+                            exit 0
+                        fi
+                        sleep 2
+                    done
+
+                    echo "Deployment failed!"
+                    docker logs jenkins-python-app
+                    exit 1
+                '''
+            }
+        }
     }
 
     post {
@@ -98,11 +132,11 @@ pipeline {
         }
 
         success {
-            echo 'CI Pipeline completed successfully!'
+            echo 'CI/CD Pipeline completed successfully!'
         }
 
         failure {
-            echo 'CI Pipeline failed!'
+            echo 'CI/CD Pipeline failed!'
         }
     }
 }
