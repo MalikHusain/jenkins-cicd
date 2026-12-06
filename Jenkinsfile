@@ -89,40 +89,83 @@ pipeline {
             }
         }
 
-        stage('Deploy') {
+         stage('Deploy') {
             steps {
-                echo 'Deploying application'
+                echo 'Deploying application with automatic rollback'
 
                 sh '''
                     set -eu
 
                     IMAGE="malikhusain/jenkins-python-app:${BUILD_NUMBER}"
+                    CONTAINER="jenkins-python-app"
+                    PREVIOUS_IMAGE=""
 
+                    # Capture the currently deployed image
+                    if docker container inspect "$CONTAINER" >/dev/null 2>&1; then
+                        PREVIOUS_IMAGE=$(docker inspect \
+                            --format='{{.Config.Image}}' "$CONTAINER")
+                        echo "Previous image: $PREVIOUS_IMAGE"
+                    fi
+
+                    # Download the new image before replacing anything
                     docker pull "$IMAGE"
 
-                    docker rm -f jenkins-python-app || true
+                    # Replace the existing application
+                    docker rm -f "$CONTAINER" || true
 
                     docker run -d \
-                        --name jenkins-python-app \
+                        --name "$CONTAINER" \
                         --restart unless-stopped \
                         -p 5001:5001 \
                         "$IMAGE"
 
+                    echo "Checking new deployment health..."
+
+                    # Check new application
                     for i in $(seq 1 15); do
                         if curl -fsS http://localhost:5001/health; then
-                            echo "Deployment successful!"
+                            echo "New deployment successful!"
                             exit 0
                         fi
                         sleep 2
                     done
 
-                    echo "Deployment failed!"
-                    docker logs jenkins-python-app
+                    echo "New deployment failed!"
+                    docker logs "$CONTAINER" || true
+
+                    # Remove failed container
+                    docker rm -f "$CONTAINER" || true
+
+                    # Restore previous version
+                    if [ -n "$PREVIOUS_IMAGE" ]; then
+                        echo "Rolling back to: $PREVIOUS_IMAGE"
+
+                        docker run -d \
+                            --name "$CONTAINER" \
+                            --restart unless-stopped \
+                            -p 5001:5001 \
+                            "$PREVIOUS_IMAGE"
+
+                        for i in $(seq 1 15); do
+                            if curl -fsS http://localhost:5001/health; then
+                                echo "Rollback successful!"
+                                exit 1
+                            fi
+                            sleep 2
+                        done
+
+                        echo "Rollback health check failed!"
+                        docker logs "$CONTAINER" || true
+                    else
+                        echo "No previous image available for rollback."
+                    fi
+
                     exit 1
                 '''
             }
         }
     }
+
 
     post {
         always {
