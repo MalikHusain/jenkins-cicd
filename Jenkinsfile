@@ -6,7 +6,15 @@ pipeline {
 
         stage('Checkout') {
             steps {
-                echo 'Source code checked out from GitHub'
+                echo 'Checking out source code from GitHub'
+                checkout scm
+            }
+        }
+
+        stage('Environment') {
+            steps {
+                echo 'Checking Python environment'
+                sh 'python3 --version'
             }
         }
 
@@ -19,7 +27,7 @@ pipeline {
 
         stage('Test') {
             steps {
-                echo 'Testing Python application'
+                echo 'Running automated tests'
                 sh 'python3 test_app.py'
             }
         }
@@ -33,5 +41,10 @@ pipeline {
         failure {
             echo 'CI Pipeline failed!'
         }
+
+        always {
+            echo 'Jenkins pipeline execution finished.'
+        }
     }
 }
+
