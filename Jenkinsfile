@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -25,15 +24,28 @@ pipeline {
             }
         }
 
+        stage('Install Dependencies') {
+            steps {
+                echo 'Installing pytest'
+                sh 'python3 -m venv venv'
+                sh './venv/bin/pip install pytest'
+            }
+        }
+
         stage('Test') {
             steps {
-                echo 'Running automated tests'
-                sh 'python3 test_app.py'
+                echo 'Running automated pytest tests'
+                sh './venv/bin/pytest -v --junitxml=test-results.xml'
             }
         }
     }
 
     post {
+        always {
+            junit allowEmptyResults: true, testResults: 'test-results.xml'
+            echo 'Jenkins pipeline execution finished.'
+        }
+
         success {
             echo 'CI Pipeline completed successfully!'
         }
@@ -41,10 +53,5 @@ pipeline {
         failure {
             echo 'CI Pipeline failed!'
         }
-
-        always {
-            echo 'Jenkins pipeline execution finished.'
-        }
     }
 }
-
